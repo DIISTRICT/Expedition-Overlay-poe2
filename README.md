@@ -1,6 +1,8 @@
-<div align="center">
 
-# PoE2 Expedition Overlay
+<div align="center">
+<img width="128" alt="icon" src="https://github.com/user-attachments/assets/2a7c53b6-a9a8-46bf-bda0-ace16702f88e" />
+
+## PoE2 Expedition Overlay
 
 **Externes Windows-Overlay für Expedition-Remnants in *Path of Exile 2*.**  
 Erkennt Optionen rein über den sichtbaren Bildschirm und blendet aktuelle Preise direkt daneben ein – ganz ohne Speicherzugriff oder Eingriff in Spieldateien.
