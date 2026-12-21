@@ -14,7 +14,7 @@ from poe2_overlay.detector import _best_match
 from poe2_overlay.models import OverlayFrame, TextLine
 from poe2_overlay.ocr_reader import iter_ocr_items, merge_lines, sample_lines
 from poe2_overlay.price_sync import build_jobs, resolve_league, sync_prices
-from poe2_overlay.pricing import PriceBook, PriceDetail, format_total, parse_option_line
+from poe2_overlay.pricing import PriceBook, PriceDetail, best_price_indices, format_total, parse_option_line
 from poe2_overlay.worker import (
     VisibilityGate,
     _changed,
@@ -653,6 +653,24 @@ def _test_totals(book: PriceBook) -> None:
         _detail(1.4, "div", {"div": 1.4}),
     ]
     assert format_total(tilted, {"div": 1}, "div") == "Gesamt: ~2.4div"
+    _test_best_prices()
+
+
+def _test_best_prices() -> None:
+    unknown = PriceDetail("–", None, None, {}, 1, False, False)
+    pinned = _detail(None, None, {}, priced=False, formatted="n/a")
+    assert best_price_indices([unknown, pinned], {"div": 1}) == ()
+    cheap = _detail(4, "ex", {"div": 0.04, "ex": 4})
+    rich = _detail(1.2, "div", {"div": 1.2, "ex": 120})
+    same = _detail(1.2, "div", {"div": 1.2, "ex": 120})
+    rates = {"div": 1, "ex": 100, "c": 20}
+    assert best_price_indices([unknown, cheap, rich], rates) == (2,)
+    assert best_price_indices([rich, same, cheap], rates) == (0, 1)
+    assert best_price_indices([unknown, cheap], rates) == (1,)
+    only_ex = _detail(200, "ex", {"ex": 200})
+    only_div = _detail(1.2, "div", {"div": 1.2})
+    assert best_price_indices([only_div, only_ex], {}) == ()
+    assert best_price_indices([only_div, only_ex], rates) == (1,)
 
 
 def _test_updater() -> None:

@@ -20,7 +20,7 @@ from poe2_overlay.detector import TriggerDetector, TriggerHit
 from poe2_overlay.hotkeys import ManualTrigger
 from poe2_overlay.models import OverlayFrame, PriceTag, TextLine
 from poe2_overlay.ocr_reader import OCR_METER, OcrReader, sample_lines
-from poe2_overlay.pricing import PriceBook, PriceDetail, format_total, league_cache_path
+from poe2_overlay.pricing import PriceBook, PriceDetail, best_price_indices, format_total, league_cache_path
 
 log = logging.getLogger(__name__)
 
@@ -376,8 +376,7 @@ class ScanWorker(QThread):
             self._book.reload_if_changed()
             gap = self._price_gap
             show_unknown = self._show_unknown
-            tags: list[PriceTag] = []
-            details: list[PriceDetail] = []
+            rows: list[tuple[TextLine, str, PriceDetail]] = []
             for line in lines:
                 detail = self._book.lookup_detail(line.text)
                 if detail.formatted is None:
@@ -388,16 +387,20 @@ class ScanWorker(QThread):
                 else:
                     price = detail.formatted
                 log.info("Zeile: %s -> %s", line.text, price)
-                tags.append(
-                    PriceTag(
-                        text=line.text,
-                        price=price,
-                        x=line.x + line.width + gap,
-                        y=line.y,
-                        height=line.height,
-                    )
+                rows.append((line, price, detail))
+            details = [detail for _, _, detail in rows]
+            best = set(best_price_indices(details, self._book.rates))
+            tags = [
+                PriceTag(
+                    text=line.text,
+                    price=price,
+                    x=line.x + line.width + gap,
+                    y=line.y,
+                    height=line.height,
+                    highlight=index in best,
                 )
-                details.append(detail)
+                for index, (line, price, _) in enumerate(rows)
+            ]
             total = format_total(details, self._book.rates, self._currency_unit)
             return tags, total
 
@@ -411,7 +414,7 @@ class ScanWorker(QThread):
 
     def _emit_frame(self, frame: OverlayFrame, source: str) -> None:
         key = (
-            tuple((tag.text, tag.price, tag.x, tag.y, tag.height) for tag in frame.tags),
+            tuple((tag.text, tag.price, tag.x, tag.y, tag.height, tag.highlight) for tag in frame.tags),
             frame.total if frame.tags else None,
         )
         if key == self._shown_key:
